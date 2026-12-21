@@ -135,6 +135,6 @@ const server=http.createServer(async(req,res)=>{
   pdf.pipe(res)
  }catch(e){console.error(e);res.writeHead(500).end('PDF generation failed')}
 })
-if(require.main===module)server.listen(process.env.PORT||6060,'127.0.0.1')
+if(require.main===module)server.listen(process.env.PORT||6060,'0.0.0.0')
 module.exports={bill,render,words,server}
 
