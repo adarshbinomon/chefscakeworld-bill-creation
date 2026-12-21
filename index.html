@@ -1,0 +1,53 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chefs Cake World · Billing</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:28px 16px;max-width:1100px;background:#f6f4f0;color:#32262b;font:15px system-ui}header,footer,article{display:flex;align-items:center;gap:15px;flex-wrap:wrap}header img{border-radius:12px}h1,h2{font-family:Georgia;margin:6px 0 14px}h1{margin:0}small{color:#85616c;letter-spacing:1px}section,footer{background:white;border:1px solid #e6ded7;padding:22px;border-radius:16px;margin:18px 0}article label{flex:1 1 160px}label{display:block;font-size:13px;font-weight:600}input,button{font:inherit;padding:11px;border:1px solid #ddd4cf;border-radius:8px;background:white;color:inherit}input{width:100%;margin-top:5px;font-weight:400;font-size:15px}input:focus{outline:2px solid #96506a}button{cursor:pointer;color:#832e49;font-weight:600}button:hover{background:#fff2f4}.row{display:grid;grid-template-columns:24px 3fr 1fr 1fr 1.3fr minmax(156px,2fr) 1.5fr 36px;gap:9px;align-items:end;margin-bottom:14px}.row span,.row strong{padding-bottom:10px;overflow-wrap:anywhere}footer{background:#392430;color:white;justify-content:space-between}footer strong{font-size:22px}summary{cursor:pointer;font-weight:bold}details input{margin-top:12px}#error{color:#ac183c}@media(max-width:800px){.row{grid-template-columns:repeat(3,1fr);border-bottom:1px solid #eee;padding-bottom:14px}.row label:first-of-type{grid-column:span 2}.row strong{grid-column:span 2}}
+.weight{display:grid;grid-template-columns:minmax(0,1fr) 76px;align-items:end;gap:5px}.weight select{height:42px;background:white;border:1px solid #ddd4cf;border-radius:8px;font:inherit;padding:4px}.weight>input{grid-column:1/-1}@media(max-width:800px){.weight{grid-column:span 2}}</style><main></main>
+<script src="/react.js"></script><script src="/dom.js"></script><script>
+const h=React.createElement, state=React.useState
+let id=0
+const fresh=()=>({id:++id,product:'',quantity:'1',unit:'nos',rate:'',weight:'',weightUnit:'g',customUnit:''})
+const fmt=p=>'₹'+(p/100).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})
+const cents=v=>Math.round(Number(v)*100)
+const sum=r=>Math.round(cents(r.quantity)*cents(r.rate)/100)
+function weightField(r,update){
+ const custom=r.weightUnit==='Other'
+ return h('div',{className:'weight'},
+  h('label',null,'Weight',h('input',{type:'number',required:true,min:'0.001',step:'0.001',max:9999999,value:r.weight,onChange:e=>update({...r,weight:e.target.value})})),
+  h('select',{'aria-label':'Weight unit',value:r.weightUnit,onChange:e=>update({...r,weightUnit:e.target.value})},
+   ...['g','kg','Other'].map(u=>h('option',{key:u,value:u},u))),
+  custom&&h('input',{'aria-label':'Custom weight unit',placeholder:'Enter unit',required:true,maxLength:8,pattern:'.*\\S.*',value:r.customUnit,onChange:e=>update({...r,customUnit:e.target.value})}))
+}
+function toItem({weight,weightUnit,customUnit,...item}){
+ return {...item,weight:Number(weight)+' '+(weightUnit==='Other'?customUnit.trim():weightUnit)}
+}
+function App(){
+ const [info,set]=state({name:'',address:'',state:'Kerala',date:new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Kolkata'})})
+ const [rows,change]=state([fresh()]),[terms,edit]=state([]),[error,report]=state(''),[busy,wait]=state(false)
+ React.useEffect(()=>{fetch('/terms').then(r=>r.json()).then(edit).catch(()=>report('Reload to load terms'))},[])
+ function field(obj,key,title,update,max,type='text'){
+  return h('label',{key},title,h('input',{required:true,type,value:obj[key],maxLength:max,...(type==='number'?{step:.01,min:key==='rate'?0:.01,max:9999999.99}:{}),onChange:e=>update({...obj,[key]:e.target.value})}))
+ }
+ async function download(e){
+  e.preventDefault();wait(true);report('')
+  try{
+   const res=await fetch('/api/bill',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...info,items:rows.map(toItem),terms})})
+   if(!res.ok)throw Error(await res.text())
+   const a=document.createElement('a')
+   a.href=URL.createObjectURL(await res.blob());a.download='Bill-'+info.date+'.pdf';a.click()
+   setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+  }catch(err){report(err.message)}finally{wait(false)}
+ }
+ return h('form',{onSubmit:download},
+ h('header',null,h('img',{src:'/logo.png',alt:'Chefs Cake World'}),h('div',null,h('small',null,'CHEFS CAKE WORLD  /  VAIKOM'),h('h1',null,'Bill of Supply'))),
+ h('section',null,h('h2',null,'Billed to'),h('article',null,field(info,'name','Customer name',set,65),field(info,'address','Address',set,100),field(info,'state','State',set,40),field(info,'date','Bill date',set,10,'date')),h('p',null,'Use English text for the PDF.')),
+ h('section',null,h('h2',null,'Products'),rows.map((r,i)=>{
+ const update=v=>change(rows.map(x=>x===r?v:x))
+ return h('div',{className:'row',key:r.id},h('span',null,i+1),field(r,'product','Product name',update,60),field(r,'quantity','Quantity',update,10,'number'),field(r,'unit','Unit',update,10),field(r,'rate','Rate (₹)',update,10,'number'),weightField(r,update),h('strong',null,fmt(sum(r))),h('button',{type:'button',disabled:rows.length===1,'aria-label':'Remove product '+(i+1),onClick:()=>change(rows.filter(x=>x!==r))},'×'))
+ }),h('button',{type:'button',disabled:rows.length>=500,onClick:()=>change([...rows,fresh()])},'+ Add product')),
+ h('section',null,h('details',null,h('summary',null,'Terms and conditions (4)'),terms.map((v,i)=>h('input',{key:i,'aria-label':'Term '+(i+1),value:v,maxLength:85,onChange:e=>edit(terms.map((x,j)=>i===j?e.target.value:x))})))),
+ h('div',{id:'error',role:'alert'},error),h('footer',null,'Total quantity  '+rows.reduce((a,r)=>a+cents(r.quantity),0)/100,h('strong',null,fmt(rows.reduce((a,r)=>a+sum(r),0))),h('button',{disabled:busy||!terms.length},busy?'Creating PDF…':'Download PDF ↓')))
+}
+ReactDOM.createRoot(document.querySelector('main')).render(h(App))
+</script></html>
+
