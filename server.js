@@ -114,7 +114,9 @@ function render(b){
  return d
 }
 const files={'/':'index.html','/react.js':'node_modules/react/umd/react.production.min.js','/dom.js':'node_modules/react-dom/umd/react-dom.production.min.js','/logo.png':'logo.png'}
+const authorize=require('./auth')
 const server=http.createServer(async(req,res)=>{
+ if(!authorize(req,res))return
  const url=req.url
  if(req.method==='GET'&&Object.hasOwn(files,url)){
   res.setHeader('Content-Type',url==='/'?'text/html; charset=utf-8':url.endsWith('.js')?'text/javascript':'image/png')
